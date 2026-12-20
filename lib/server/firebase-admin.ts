@@ -3,16 +3,20 @@ import "server-only";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { cert, getApps, initializeApp, type AppOptions, type Credential } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { ExternalAccountClient } from "google-auth-library";
+import { ExternalAccountClient, type BaseExternalAccountClient } from "google-auth-library";
 
-function vercelOidcCredential(): Credential | undefined {
+let cachedOidcClient: BaseExternalAccountClient | undefined;
+let cachedOidcFirestore: Firestore | undefined;
+
+function vercelOidcClient(): BaseExternalAccountClient | undefined {
   const projectNumber = process.env.GCP_PROJECT_NUMBER?.trim();
   const serviceAccountEmail = process.env.GCP_SERVICE_ACCOUNT_EMAIL?.trim();
   const poolId = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID?.trim();
   const providerId = process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID?.trim();
   if (!projectNumber || !serviceAccountEmail || !poolId || !providerId) return undefined;
+  if (cachedOidcClient) return cachedOidcClient;
 
   const providerPath = `projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`;
   const oidcAudience = process.env.GCP_AUDIENCE?.trim() || `https://iam.googleapis.com/${providerPath}`;
@@ -30,7 +34,11 @@ function vercelOidcCredential(): Credential | undefined {
     },
   });
   if (!client) throw new Error("No se pudo inicializar la credencial OIDC de GCP.");
+  cachedOidcClient = client;
+  return client;
+}
 
+function oauthClientCredential(client: BaseExternalAccountClient): Credential {
   return {
     async getAccessToken() {
       const response = await client.getAccessToken();
@@ -63,27 +71,41 @@ function serviceAccountCredential(): Credential | undefined {
   });
 }
 
+function isEmulatorMode(projectId: string) {
+  if (process.env.NEXT_PUBLIC_USE_EMULATORS !== "true") return false;
+  if (process.env.NODE_ENV === "production" || !projectId.startsWith("demo-")) {
+    throw new Error("Los emuladores requieren un proyecto demo local.");
+  }
+  return true;
+}
+
 function adminApp() {
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("Falta configurar Firebase en el servidor.");
   const existing = getApps().find((candidate) => candidate.name === "team-enrollment");
   if (existing) return existing;
-  if (process.env.NEXT_PUBLIC_USE_EMULATORS === "true") {
-    if (process.env.NODE_ENV === "production" || !projectId.startsWith("demo-")) {
-      throw new Error("Los emuladores requieren un proyecto demo local.");
-    }
+  if (isEmulatorMode(projectId)) {
     process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
     process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
     return initializeApp({ projectId }, "team-enrollment");
   }
   // Prioridad: Vercel OIDC (WIF sin claves) → JSON de servicio → ADC (App Hosting / local).
-  const credential = vercelOidcCredential() ?? serviceAccountCredential();
+  const oidcClient = vercelOidcClient();
+  const credential = oidcClient ? oauthClientCredential(oidcClient) : serviceAccountCredential();
   const options: AppOptions = credential ? { projectId, credential } : { projectId };
   return initializeApp(options, "team-enrollment");
 }
 
 export function adminServices() {
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) throw new Error("Falta configurar Firebase en el servidor.");
   const app = adminApp();
+  const oidcClient = isEmulatorMode(projectId) ? undefined : vercelOidcClient();
+  if (oidcClient) {
+    // `firebase-admin/firestore` exige ServiceAccountCredential o ADC; pasamos `authClient` directo por REST.
+    cachedOidcFirestore ??= new Firestore({ projectId, authClient: oidcClient, preferRest: true });
+    return { auth: getAuth(app), db: cachedOidcFirestore };
+  }
   return { auth: getAuth(app), db: getFirestore(app) };
 }
 
