@@ -1,0 +1,43 @@
+{
+  "hosting": {
+    "site": "feria2026",
+    "public": "out",
+    "cleanUrls": true,
+    "ignore": [
+      "firebase.json",
+      "firebase.hosting-static.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "/_next/static/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "regex": "^/(|login|acceso|panel|admin|eventos|croquis|terminos|privacidad|cookies|versiones)(/.*)?$",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "private, no-cache, no-store, max-age=0, must-revalidate"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/eventos/*/proyectos/*",
+        "destination": "/eventos/__shell__/proyectos/__shell__.html"
+      },
+      {
+        "source": "/eventos/*",
+        "destination": "/eventos/__shell__.html"
+      }
+    ]
+  }
+}

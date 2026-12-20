@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import {
   collection,
   collectionGroup,
@@ -486,7 +487,7 @@ export async function deleteProject(eventId: string, project: ProjectDoc) {
   const files = [...(project.prototype?.files ?? []), ...(project.final?.files ?? [])];
   if (project.logo) await projectLogoRequest(eventId, project.id, "DELETE", undefined, true);
   await Promise.all(files.map(file => removeSubmissionFile(file)));
-  const response = await fetch("/api/project-withdrawal", {
+  const response = await fetch(apiUrl("/api/project-withdrawal"), {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ eventId, projectId: project.id }),
   });

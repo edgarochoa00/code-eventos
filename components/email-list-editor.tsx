@@ -3,6 +3,7 @@
 import { ChevronDown, FolderOpen, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { SavedInvitationError, type InvitationScope } from "@/lib/account-invitations";
+import { apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, displayEmail, normalizeEmail, parseEmails } from "@/lib/utils";
 import { AccountInvitationButton } from "./account-invitation-button";
@@ -26,7 +27,7 @@ function useJudgeRegistration(eventId: string | undefined, emails: string[]) {
     const load = async () => {
       try {
         const token = await user.getIdToken();
-        const result = await fetch(`/api/judge-registration?eventId=${encodeURIComponent(eventId)}`, {
+        const result = await fetch(apiUrl(`/api/judge-registration?eventId=${encodeURIComponent(eventId)}`), {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });

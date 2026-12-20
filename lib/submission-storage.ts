@@ -1,6 +1,7 @@
 "use client";
 
 import { deleteObject, getBlob, ref } from "firebase/storage";
+import { apiUrl } from "./api";
 import { auth, storage } from "./firebase";
 import { validateFileSize } from "./submission-files";
 import type { FileItem, Phase } from "./types";
@@ -9,7 +10,7 @@ async function storageRequest<T>(operation: Record<string, unknown>): Promise<T>
   const user = auth.currentUser;
   if (!user) throw new Error("Inicia sesión para acceder a los archivos.");
   const token = await user.getIdToken();
-  const response = await fetch("/api/submission-files", {
+  const response = await fetch(apiUrl("/api/submission-files"), {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(operation), signal: AbortSignal.timeout(30000),
   });

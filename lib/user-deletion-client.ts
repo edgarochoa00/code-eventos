@@ -1,3 +1,4 @@
+import { apiUrl } from "./api";
 import { auth } from "./firebase";
 import {
   UserDeletionConflictError,
@@ -17,7 +18,7 @@ async function superadminHeaders() {
 
 export async function listAdminAuthUsers(): Promise<AuthUserSummary[]> {
   const headers = await superadminHeaders();
-  const response = await fetch("/api/admin/users", {
+  const response = await fetch(apiUrl("/api/admin/users"), {
     method: "GET",
     headers: { Authorization: headers.Authorization },
     cache: "no-store",
@@ -29,7 +30,7 @@ export async function listAdminAuthUsers(): Promise<AuthUserSummary[]> {
 }
 
 export async function inspectUserDeletion(target: { email?: string; uid?: string }): Promise<UserDeletionInspection> {
-  const response = await fetch("/api/admin/user-deletion", {
+  const response = await fetch(apiUrl("/api/admin/user-deletion"), {
     method: "POST",
     headers: await superadminHeaders(),
     body: JSON.stringify({ action: "inspect", ...target }),
@@ -45,7 +46,7 @@ export async function executeUserDeletion(target: {
   uid?: string;
   inspectionHash: string;
 }): Promise<UserDeletionResult> {
-  const response = await fetch("/api/admin/user-deletion", {
+  const response = await fetch(apiUrl("/api/admin/user-deletion"), {
     method: "POST",
     headers: await superadminHeaders(),
     body: JSON.stringify({ action: "delete", ...target }),

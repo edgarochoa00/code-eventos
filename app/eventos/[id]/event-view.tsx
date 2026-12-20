@@ -2,8 +2,8 @@
 
 import { ArrowLeft, CalendarDays, Check, Map, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useState } from "react";
+import { useEventRouteId } from "@/lib/route-params";
 import { EventStatus } from "@/components/event-card";
 import { Badge, Button, EmptyState, Spinner, firestoreErrorMessage, useToast } from "@/components/ui";
 import { useAccess } from "@/lib/access";
@@ -20,7 +20,12 @@ import { StudentView } from "./student-view";
 const FAIR_2026_EVENT_ID = "vluciw18Te2lBJiUeUHJ";
 
 export function EventView() {
-  const { id } = useParams<{ id: string }>();
+  const id = useEventRouteId();
+  if (!id) return <Spinner />;
+  return <EventViewInner id={id} />;
+}
+
+function EventViewInner({ id }: { id: string }) {
   const { user } = useAuth();
   const access = useAccess();
   const { data: event, loading, error } = useDocument<EventDoc>(eventRef(id), `event:${id}`);

@@ -1,11 +1,12 @@
 import type { AccountInvitation, InvitationResult, InvitationScope } from "./account-invitations";
 import { SavedInvitationError } from "./account-invitations";
+import { apiUrl } from "./api";
 import { auth } from "./firebase";
 
 export async function sendAccountInvitation(scope: InvitationScope, email: string): Promise<InvitationResult> {
   const user = auth.currentUser;
   if (!user) throw new Error("Inicia sesión para enviar el acceso.");
-  const response = await fetch("/api/account-invitations", {
+  const response = await fetch(apiUrl("/api/account-invitations"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
     body: JSON.stringify({ ...scope, email } satisfies AccountInvitation),

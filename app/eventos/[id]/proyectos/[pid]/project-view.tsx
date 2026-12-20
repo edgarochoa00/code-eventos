@@ -4,8 +4,9 @@ import { AccountInvitationButton } from "@/components/account-invitation-button"
 
 import { ArrowLeft, Lock, Pencil, ScanSearch, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { useProjectRouteIds } from "@/lib/route-params";
 import { useAgendaClock } from "@/components/judging-agenda";
 import { EvaluationForm } from "@/components/evaluation-form";
 import { getCategoryCriteria, getPhaseDetails, getPhaseLabel } from "@/lib/event-config";
@@ -69,7 +70,12 @@ import {
 type Tab = "info" | Phase | "evaluate" | "originality" | "scores";
 
 export function ProjectView() {
-  const { id, pid } = useParams<{ id: string; pid: string }>();
+  const { id, pid } = useProjectRouteIds();
+  if (!id || !pid) return <Spinner />;
+  return <ProjectViewInner id={id} pid={pid} />;
+}
+
+function ProjectViewInner({ id, pid }: { id: string; pid: string }) {
   const { user } = useAuth();
   const access = useAccess();
   const event = useDocument<EventDoc>(eventRef(id), `event:${id}`);

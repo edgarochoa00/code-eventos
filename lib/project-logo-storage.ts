@@ -1,5 +1,6 @@
 "use client";
 
+import { apiUrl } from "./api";
 import { auth } from "./firebase";
 import { validateLogoFile } from "./project-logo";
 
@@ -11,7 +12,7 @@ export async function projectLogoRequest(eventId: string, projectId: string, met
   const body = file ? new FormData() : undefined;
   if (file) body!.set("file", file);
   const query = new URLSearchParams({ eventId, projectId, ...(cleanup ? { cleanup: "1" } : {}) });
-  const response = await fetch(`/api/project-logo?${query}`, {
+  const response = await fetch(apiUrl(`/api/project-logo?${query}`), {
     method, headers: { Authorization: `Bearer ${token}` }, body, cache: "no-store", signal: signal ?? AbortSignal.timeout(30000),
   });
   if (!response.ok) {

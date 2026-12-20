@@ -2,6 +2,7 @@
 
 import type { User } from "firebase/auth";
 import { useEffect, useState } from "react";
+import { apiUrl } from "@/lib/api";
 import { getPhaseLabel } from "@/lib/event-config";
 import type { TeamResult } from "@/lib/results";
 import { PHASES, type EventDoc } from "@/lib/types";
@@ -20,7 +21,7 @@ export function TeamResults({ event, projectId, user }: { event: EventDoc; proje
       try {
         const token = await user.getIdToken();
         const params = new URLSearchParams({ eventId, projectId });
-        const response = await fetch(`/api/project-results?${params}`, {
+        const response = await fetch(apiUrl(`/api/project-results?${params}`), {
           cache: "no-store",
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,

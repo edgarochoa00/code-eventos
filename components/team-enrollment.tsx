@@ -2,6 +2,7 @@
 
 import { UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { apiUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { TeamEnrollmentInput, TeamEnrollmentResult } from "@/lib/team-enrollment";
 import type { EventDoc } from "@/lib/types";
@@ -49,7 +50,7 @@ function EnrollmentForm({ events, onBusy, onClose }: {
     onBusy(true);
     try {
       const input: TeamEnrollmentInput = { eventId, email };
-      const response = await fetch("/api/team-enrollment", { method: "POST",
+      const response = await fetch(apiUrl("/api/team-enrollment"), { method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` }, body: JSON.stringify(input) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No se pudo completar el alta.");
