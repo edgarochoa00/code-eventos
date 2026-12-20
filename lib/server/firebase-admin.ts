@@ -1,11 +1,48 @@
 import "server-only";
 
-import { cert, getApps, initializeApp, type AppOptions } from "firebase-admin/app";
+import { getVercelOidcToken } from "@vercel/oidc";
+import { cert, getApps, initializeApp, type AppOptions, type Credential } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
+import { ExternalAccountClient } from "google-auth-library";
 
-function serviceAccountCredential() {
+function vercelOidcCredential(): Credential | undefined {
+  const projectNumber = process.env.GCP_PROJECT_NUMBER?.trim();
+  const serviceAccountEmail = process.env.GCP_SERVICE_ACCOUNT_EMAIL?.trim();
+  const poolId = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID?.trim();
+  const providerId = process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID?.trim();
+  if (!projectNumber || !serviceAccountEmail || !poolId || !providerId) return undefined;
+
+  const providerPath = `projects/${projectNumber}/locations/global/workloadIdentityPools/${poolId}/providers/${providerId}`;
+  const oidcAudience = process.env.GCP_AUDIENCE?.trim() || `https://iam.googleapis.com/${providerPath}`;
+  const stsAudience = `//iam.googleapis.com/${providerPath}`;
+
+  const client = ExternalAccountClient.fromJSON({
+    type: "external_account",
+    audience: stsAudience,
+    subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+    token_url: "https://sts.googleapis.com/v1/token",
+    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${serviceAccountEmail}:generateAccessToken`,
+    subject_token_supplier: {
+      // Se invoca de forma diferida dentro de la solicitud para leer `x-vercel-oidc-token`.
+      getSubjectToken: () => getVercelOidcToken({ audience: oidcAudience }),
+    },
+  });
+  if (!client) throw new Error("No se pudo inicializar la credencial OIDC de GCP.");
+
+  return {
+    async getAccessToken() {
+      const response = await client.getAccessToken();
+      if (!response.token) throw new Error("No se pudo obtener el token de acceso de GCP.");
+      const expiry = client.credentials.expiry_date;
+      const expiresIn = expiry ? Math.max(60, Math.floor((expiry - Date.now()) / 1000)) : 3500;
+      return { access_token: response.token, expires_in: expiresIn };
+    },
+  };
+}
+
+function serviceAccountCredential(): Credential | undefined {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
   const base64 = process.env.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64?.trim();
   if (!raw && !base64) return undefined;
@@ -39,8 +76,8 @@ function adminApp() {
     process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8085";
     return initializeApp({ projectId }, "team-enrollment");
   }
-  // En Vercel usa FIREBASE_SERVICE_ACCOUNT_JSON (o _BASE64); en App Hosting o local usa ADC.
-  const credential = serviceAccountCredential();
+  // Prioridad: Vercel OIDC (WIF sin claves) → JSON de servicio → ADC (App Hosting / local).
+  const credential = vercelOidcCredential() ?? serviceAccountCredential();
   const options: AppOptions = credential ? { projectId, credential } : { projectId };
   return initializeApp(options, "team-enrollment");
 }
