@@ -25,7 +25,6 @@
       "cleanUrls": true,
       "ignore": [
         "firebase.json",
-        "firebase.hosting-static.json",
         "**/.*",
         "**/node_modules/**"
       ],
